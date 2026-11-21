@@ -5,7 +5,7 @@
 
   /* MST và địa chỉ theo Thông báo của Phòng Đăng ký kinh doanh TP.HCM ngày 18/11/2026. Có số Zalo thì điền vào zalo; để trống thì trang không hiện Zalo. */
   var CONFIG = {
-    email: 'info@anduor.com',
+    email: 'ANDUOR.Energy@gmail.com',
     phone: '+84 976 350 466',
     phoneHref: '+84976350466',
     zalo: '',
@@ -710,9 +710,9 @@
   function mailLink() {
     var a = d.createElement('a');
     a.className = 'btn btn-s mt8';
-    a.href = 'mailto:' + (CONFIG.email || 'info@anduor.com') + '?subject=' + encodeURIComponent(T('ANDUOR enquiry', 'Liên hệ ANDUOR'));
+    a.href = 'mailto:' + (CONFIG.email || 'ANDUOR.Energy@gmail.com') + '?subject=' + encodeURIComponent(T('ANDUOR enquiry', 'Liên hệ ANDUOR'));
     a.target = '_top';
-    a.appendChild(biSpan('Email info@anduor.com', 'Gửi email tới info@anduor.com'));
+    a.appendChild(biSpan('Email ANDUOR.Energy@gmail.com', 'Gửi email tới ANDUOR.Energy@gmail.com'));
     return a;
   }
   function explain(err) {
@@ -791,8 +791,8 @@
       finish();
       var m = explain(err);
       setStatus('err',
-        'The request could not be sent (' + m[0] + '). Please try again, or email the bills to info@anduor.com.',
-        'Chưa gửi được yêu cầu (' + m[1] + '). Quý khách vui lòng thử lại, hoặc gửi hóa đơn qua email tới info@anduor.com.', mailLink());
+        'The request could not be sent (' + m[0] + '). Please try again, or email the bills to ANDUOR.Energy@gmail.com.',
+        'Chưa gửi được yêu cầu (' + m[1] + '). Quý khách vui lòng thử lại, hoặc gửi hóa đơn qua email tới ANDUOR.Energy@gmail.com.', mailLink());
       try { formNote.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {}
     });
   }
@@ -808,7 +808,7 @@
       var errs = validate();
       if (errs.length) { showErrors(errs); return; }
       if (hasGas()) { sendViaGas(submitBtn); return; }
-      var email = CONFIG.email || 'info@anduor.com';
+      var email = CONFIG.email || 'ANDUOR.Energy@gmail.com';
       var endpoint = readyEndpoint(form.getAttribute('data-endpoint'));
       var names = billFiles.map(function (f) { return f.name + ' (' + formatSize(f.size) + ')'; });
 
