@@ -16,7 +16,9 @@
 .body{font:400 16px/26px var(--font)}
 .small{font:400 14px/22px var(--font)}
 .caption{font:600 12px/18px var(--font);letter-spacing:.01em}
-html[data-lang="en"] [data-l="vi"],html[data-lang="vi"] [data-l="en"]{display:none!important}
+html[data-lang="vi"] [data-l]:not([data-l="vi"]),html[data-lang="en"] [data-l]:not([data-l="en"]),html[data-lang="ja"] [data-l]:not([data-l="ja"]),html[data-lang="zh"] [data-l]:not([data-l="zh"]){display:none!important}
+html[data-lang="ko"] [data-l]:not([data-l="ko"]){display:none!important}
+html:not([data-lang]) [data-l]:not([data-l="vi"]){display:none!important}
 *,*::before,*::after{box-sizing:border-box}
 html{scroll-behavior:smooth}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
@@ -744,3 +746,42 @@ cite.tao-cite{display:inline-flex}
 .t-play [data-when]{display:none}
 .t-play[data-state="on"] [data-when="on"],.t-play[data-state="off"] [data-when="off"]{display:inline}
 .time.auto .t-bubble{opacity:1}
+
+/* ===== v3.20: tiếng Nhật, tiếng Trung; nút chọn 4 ngôn ngữ; LinkedIn CTO ===== */
+html[data-lang="ja"]{--font:"Be Vietnam Pro","Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic","YuGothic","Meiryo","Noto Sans JP","Noto Sans CJK JP",system-ui,sans-serif}
+html[data-lang="zh"]{--font:"Be Vietnam Pro","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC","Noto Sans CJK SC",system-ui,sans-serif}
+html[data-lang="ja"] body,html[data-lang="zh"] body{line-break:strict;overflow-wrap:anywhere}
+html[data-lang="ko"]{--font:"Be Vietnam Pro","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR","Noto Sans CJK KR",system-ui,sans-serif}
+html[data-lang="ko"] body{word-break:keep-all;overflow-wrap:anywhere}
+html[data-lang="ko"] :is(h1,h2,h3,.display,.headline,.title,.cto-quote){letter-spacing:-.01em}
+html[data-lang="ja"] :is(h1,h2,h3,.display,.headline,.title,.cto-quote),html[data-lang="zh"] :is(h1,h2,h3,.display,.headline,.title,.cto-quote){letter-spacing:0}
+.lang{gap:6px}
+.lang button{min-width:42px;padding:0 6px}
+@media (max-width:760px){
+  .lang{gap:2px}
+  .lang button{min-width:36px;min-height:40px;padding:0 4px;font:600 13px/20px var(--font)}
+}
+@media (max-width:400px){
+  .logo{width:92px}
+  .bar{gap:0 4px}
+  .lang button{min-width:34px;padding:0 3px;font-size:12.5px}
+}
+.cto-li{display:inline-flex;align-items:center;gap:8px;min-height:40px;margin-top:10px;padding:6px 14px;border:1px solid rgba(245,243,249,.45);border-radius:var(--r-full);color:var(--on-night);font:600 14px/20px var(--font);text-decoration:none;transition:background-color 150ms ease,border-color 150ms ease}
+.cto-li svg{flex:none;color:#7FB2F0}
+.cto-li:hover{background:rgba(245,243,249,.1);border-color:rgba(245,243,249,.75)}
+.cto-li:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+
+/* ===== v3.21: 5 nút ngôn ngữ VI/EN/JA/ZH/KO ===== */
+.lang{gap:4px}
+.lang button{min-width:40px;padding:0 5px}
+@media (max-width:760px){
+  .lang{gap:2px}
+  .lang button{min-width:34px;min-height:40px;padding:0 3px;font:600 12.5px/20px var(--font)}
+}
+@media (max-width:400px){
+  .logo{width:84px}
+  .bar{gap:0 2px}
+  .lang{gap:1px}
+  .lang button{min-width:31px;min-height:38px;padding:0 2px;font-size:12px;letter-spacing:-.01em}
+  .mnav-btn{width:40px}
+}

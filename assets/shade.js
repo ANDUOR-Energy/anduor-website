@@ -12,9 +12,12 @@
   }
   /* Nhãn song ngữ trong hình SVG: cập nhật khi đổi ngôn ngữ. */
   var BI = [];
-  function biText(node, vi, en) { BI.push([node, vi, en]); node.textContent = (document.documentElement.dataset.lang === 'en') ? en : vi; }
-  function refreshBi() { var en = document.documentElement.dataset.lang === 'en'; BI.forEach(function (b) { b[0].textContent = en ? b[2] : b[1]; }); }
-  function vnNum(x, d) { return x.toFixed(d).replace('.', ','); }
+  /* v3.20: bốn ngôn ngữ; o = {vi, en, ja, zh}. */
+  function biText(node, o) { BI.push([node, o]); node.textContent = pick(o); }
+  function refreshBi() { BI.forEach(function (b) { b[0].textContent = pick(b[1]); }); }
+  function pick(o) { var l = lang(); return o[l] != null ? o[l] : o.en; }
+  /* Tiếng Việt và tiếng Anh giữ dấu phẩy thập phân như bản trước; tiếng Nhật, tiếng Trung dùng dấu chấm. */
+  function vnNum(x, d) { var t = x.toFixed(d); return (lang() === 'ja' || lang() === 'zh' || lang() === 'ko') ? t : t.replace('.', ','); }
 
   /* ---------- Thiên văn: vị trí mặt trời ---------- */
   var RAD = Math.PI / 180;
@@ -22,20 +25,20 @@
      (giờ mặc định của “Hôm nay”); hình học bóng đổ tính theo giờ mặt trời nên chỉ phụ thuộc vĩ độ. */
   var TZ = 7;
   var CITIES = {
-    hn: { name: {vi:'Hà Nội', en:'Hanoi'}, region: {vi:'Bắc', en:'North'}, lat: 21.03, lon: 105.85 },
-    dn: { name: {vi:'Đà Nẵng', en:'Da Nang'}, region: {vi:'Trung', en:'Central'}, lat: 16.05, lon: 108.20 },
-    hcm: { name: {vi:'TP.HCM', en:'Ho Chi Minh City'}, region: {vi:'Nam', en:'South'}, lat: 10.78, lon: 106.70 }
+    hn: { name: {vi:'Hà Nội', en:'Hanoi', ja:'ハノイ', zh:'河内', ko:'하노이'}, region: {vi:'Bắc', en:'North', ja:'北部', zh:'北部', ko:'북부'}, lat: 21.03, lon: 105.85 },
+    dn: { name: {vi:'Đà Nẵng', en:'Da Nang', ja:'ダナン', zh:'岘港', ko:'다낭'}, region: {vi:'Trung', en:'Central', ja:'中部', zh:'中部', ko:'중부'}, lat: 16.05, lon: 108.20 },
+    hcm: { name: {vi:'TP.HCM', en:'Ho Chi Minh City', ja:'ホーチミン市', zh:'胡志明市', ko:'호찌민시'}, region: {vi:'Nam', en:'South', ja:'南部', zh:'南部', ko:'남부'}, lat: 10.78, lon: 106.70 }
   };
   var DAYS = { he: 23.44, xuan: 0, dong: -23.44 };
   /* Ngày trong năm tương ứng (dùng cho hệ số khoảng cách Trái Đất – Mặt Trời trong mô hình bức xạ). */
   var DAY_N = { he: 172, xuan: 80, dong: 355 };
   var DAY_NAMES = {
-    today: {vi:'hôm nay', en:'today'},
-    he: {vi:'hạ chí', en:'June solstice'},
-    xuan: {vi:'xuân phân', en:'March equinox'},
-    dong: {vi:'đông chí', en:'December solstice'}
+    today: {vi:'hôm nay', en:'today', ja:'今日', zh:'今天', ko:'오늘'},
+    he: {vi:'hạ chí', en:'June solstice', ja:'夏至', zh:'夏至', ko:'하지'},
+    xuan: {vi:'xuân phân', en:'March equinox', ja:'春分', zh:'春分', ko:'춘분'},
+    dong: {vi:'đông chí', en:'December solstice', ja:'冬至', zh:'冬至', ko:'동지'}
   };
-  function lang(){ return (document.documentElement.dataset.lang === 'en') ? 'en' : 'vi'; }
+  function lang(){ var l = document.documentElement.dataset.lang; return (l === 'en' || l === 'ja' || l === 'zh' || l === 'ko') ? l : 'vi'; }
   function cityName(key){ return CITIES[key].name[lang()]; }
   function vnNow() { return new Date(Date.now() + 7 * 3600 * 1000); }
   function dayOfYearVN() {
@@ -91,6 +94,13 @@
     var names = ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'];
     return names[Math.round(az / 45) % 8];
   }
+  function dirNameL(az) {
+    var l = lang(), i = Math.round(az / 45) % 8;
+    if (l === 'ja') return ['北', '北東', '東', '南東', '南', '南西', '西', '北西'][i];
+    if (l === 'zh') return ['北', '东北', '东', '东南', '南', '西南', '西', '西北'][i];
+    if (l === 'ko') return ['북', '북동', '동', '남동', '남', '남서', '서', '북서'][i];
+    return l === 'en' ? dirNameEn(az) : dirName(az);
+  }
   function fmtTime(h) {
     var m = Math.round(h * 60), hh = Math.floor(m / 60), mm = m % 60;
     return (hh < 10 ? '0' : '') + hh + ':' + (mm < 10 ? '0' : '') + mm;
@@ -132,10 +142,10 @@
         'class': major ? 'tick major' : 'tick'
       }, g);
     }
-    [['Bắc', 0, 'N'], ['Đông', 90, 'E'], ['Nam', 180, 'S'], ['Tây', 270, 'W']].forEach(function (p) {
+    [['Bắc', 0, 'N', '北', '北', '북'], ['Đông', 90, 'E', '東', '东', '동'], ['Nam', 180, 'S', '南', '南', '남'], ['Tây', 270, 'W', '西', '西', '서']].forEach(function (p) {
       var r = R - 16;
       var t = svgEl('text', { x: C + r * Math.sin(p[1] * RAD), y: C - r * Math.cos(p[1] * RAD) + 4, 'text-anchor': 'middle', 'class': 'sky-card' }, g);
-      biText(t, p[0], p[2]);
+      biText(t, { vi: p[0], en: p[2], ja: p[3], zh: p[4], ko: p[5] });
     });
     /* Bát quái đã chuyển sang trang Triết lý, không vẽ trên biểu đồ. */
   })();
@@ -332,20 +342,20 @@
     var tum = OBST[0], a = px(tum.poly[0][0], tum.poly[0][1]), b = px(tum.poly[2][0], tum.poly[2][1]);
     svgEl('rect', { x: a[0], y: a[1], width: b[0] - a[0], height: b[1] - a[1], rx: 2, 'class': 'obst' }, roof);
     var tl = svgEl('text', { x: (a[0] + b[0]) / 2, y: b[1] - 7, 'text-anchor': 'middle', 'class': 'obst-label' }, roof);
-    biText(tl, 'Tum thang', 'Stair well');
+    biText(tl, { vi: 'Tum thang', en: 'Stair well', ja: '階段室', zh: '楼梯间', ko: '계단실' });
     var bon = OBST[1].circle, bc = px(bon.x, bon.y);
     svgEl('circle', { cx: bc[0], cy: bc[1], r: bon.r * S, 'class': 'obst' }, roof);
     var kim = OBST[2].circle, kc = px(kim.x, kim.y);
     svgEl('circle', { cx: kc[0], cy: kc[1], r: 3.5, 'class': 'rod' }, roof);
     svgEl('line', { x1: kc[0] - 6, y1: 34, x2: kc[0] - 1, y2: kc[1] - 5, 'class': 'leader' }, roof);
     var kl = svgEl('text', { x: kc[0] - 8, y: 30, 'text-anchor': 'end', 'class': 'obst-label' }, roof);
-    biText(kl, 'Kim thu sét', 'Lightning rod');
+    biText(kl, { vi: 'Kim thu sét', en: 'Lightning rod', ja: '避雷針', zh: '避雷针', ko: '피뢰침' });
     svgEl('line', { x1: bc[0] + 4, y1: 34, x2: bc[0], y2: bc[1] - bon.r * S - 2, 'class': 'leader' }, roof);
     var bl = svgEl('text', { x: bc[0] + 6, y: 30, 'class': 'obst-label' }, roof);
-    biText(bl, 'Bồn nước', 'Water tank');
+    biText(bl, { vi: 'Bồn nước', en: 'Water tank', ja: '給水タンク', zh: '水箱', ko: '물탱크' });
     svgEl('path', { d: 'M412 36 L412 12 M406 18 L412 12 L418 18', 'class': 'north' }, roof);
     var nl = svgEl('text', { x: 402, y: 30, 'text-anchor': 'end', 'class': 'obst-label' }, roof);
-    biText(nl, 'Bắc', 'North');
+    biText(nl, { vi: 'Bắc', en: 'North', ja: '北', zh: '北', ko: '북' });
   })();
 
   /* ---------- Điều khiển ---------- */
@@ -363,7 +373,10 @@
     var dd = d.getUTCDate() + '/' + (d.getUTCMonth() + 1);
     todayLab.dataset.vi = 'Hôm nay, ' + dd;
     todayLab.dataset.en = 'Today, ' + dd;
-    todayLab.textContent = (lang()==='en') ? todayLab.dataset.en : todayLab.dataset.vi;
+    todayLab.dataset.ja = '今日（' + (d.getUTCMonth() + 1) + '月' + d.getUTCDate() + '日）';
+    todayLab.dataset.zh = '今天（' + (d.getUTCMonth() + 1) + '月' + d.getUTCDate() + '日）';
+    todayLab.dataset.ko = '오늘, ' + (d.getUTCMonth() + 1) + '월 ' + d.getUTCDate() + '일';
+    todayLab.textContent = todayLab.dataset[lang()] || todayLab.dataset.vi;
     /* Giờ đồng hồ UTC+7 đổi sang giờ mặt trời của vùng mặc định (kinh độ + phương trình thời gian). */
     var h = solarFromClock(d.getUTCHours() + d.getUTCMinutes() / 60, CITIES[state.city].lon, dayOfYearVN());
     state.t = (h >= 6.5 && h <= 17.5) ? Math.round(h * 4) / 4 : 9.5;
@@ -417,12 +430,16 @@
             litPanels: panels.filter(function (pn) { return pn.litOn; }).length };
     window.__ANDUOR_SUN = SUN;
     if (readEl) {
-      var en = lang() === 'en', reg = CITIES[state.city].region[en ? 'en' : 'vi'] + ' · ' + cityName(state.city);
-      var gR = Math.round(cs.g / 10) * 10;
-      readEl.textContent = lit
-        ? (en ? reg + ': sun ' + Math.round(pos.alt) + '° high · sunlight ~' + gR + ' W/m² (approx., clear sky)'
-              : reg + ': Mặt Trời cao ' + Math.round(pos.alt) + '° · nắng ~' + gR + ' W/m² (ước tính, trời quang)')
-        : (en ? reg + ': sun below the horizon · no sunlight' : reg + ': Mặt Trời dưới đường chân trời · không có nắng');
+      var L = lang(), reg = CITIES[state.city].region[L] + ' · ' + cityName(state.city);
+      var gR = Math.round(cs.g / 10) * 10, aR = Math.round(pos.alt);
+      var RD = {
+        vi: [reg + ': Mặt Trời cao ' + aR + '° · nắng ~' + gR + ' W/m² (ước tính, trời quang)', reg + ': Mặt Trời dưới đường chân trời · không có nắng'],
+        en: [reg + ': sun ' + aR + '° high · sunlight ~' + gR + ' W/m² (approx., clear sky)', reg + ': sun below the horizon · no sunlight'],
+        ja: [reg + '：太陽高度 ' + aR + '° · 日射 約' + gR + ' W/m²（推定、快晴時）', reg + '：太陽は地平線の下 · 日射なし'],
+        zh: [reg + '：太阳高度 ' + aR + '° · 日照约 ' + gR + ' W/m²（估算，晴空）', reg + '：太阳在地平线以下 · 无日照'],
+        ko: [reg + ': 태양 고도 ' + aR + '° · 일사 약 ' + gR + ' W/m²(추정, 맑은 하늘)', reg + ': 태양이 지평선 아래 · 햇빛 없음']
+      };
+      readEl.textContent = RD[L][lit ? 0 : 1];
     }
   }
 
@@ -433,7 +450,9 @@
     tableKey = key;
     var ex = excludedFor(state.city);
     var avoidIdx = allIdx.filter(function (i) { return !ex.has(i); });
-    var rows = [[(lang()==='en'?'Fill the roof':'Xếp kín mái'), allIdx], [(lang()==='en'?'Layout that avoids shade':'Xếp tránh bóng'), avoidIdx]];
+    var rows = [[pick({ vi: 'Xếp kín mái', en: 'Fill the roof', ja: '屋根いっぱいに配置', zh: '铺满屋顶', ko: '지붕 가득 배치' }), allIdx],
+                [pick({ vi: 'Xếp tránh bóng', en: 'Layout that avoids shade', ja: '影を避けた配置', zh: '避开阴影的布置', ko: '그림자를 피한 배치' }), avoidIdx]];
+    var PH = pick({ vi: ' giờ·tấm', en: ' panel·hours', ja: ' パネル·時間', zh: ' 块·小时', ko: ' 패널·시간' });
     tblBody.replaceChildren();
     rows.forEach(function (row) {
       var tr = document.createElement('tr');
@@ -443,17 +462,21 @@
       tr.appendChild(th);
       var n = row[1].length;
       [String(n), vnNum(n * KWP, 1) + ' kWp',
-       vnNum(shadedHours(lat, decl, row[1], 9, 15), 1) + (lang()==='en'?' panel·hours':' giờ·tấm'),
-       vnNum(shadedHours(lat, decl, row[1], 7, 17), 1) + (lang()==='en'?' panel·hours':' giờ·tấm')].forEach(function (v) {
+       vnNum(shadedHours(lat, decl, row[1], 9, 15), 1) + PH,
+       vnNum(shadedHours(lat, decl, row[1], 7, 17), 1) + PH].forEach(function (v) {
         var td = document.createElement('td');
         td.textContent = v;
         tr.appendChild(td);
       });
       tblBody.appendChild(tr);
     });
-    tblCap.textContent = (lang()==='en')
-        ? ('The same roof in ' + cityName(state.city) + ', ' + DAY_NAMES[state.day].en + ': two layouts')
-        : ('Cùng mái nhà ở ' + cityName(state.city) + ', ngày ' + DAY_NAMES[state.day].vi + ': hai cách xếp');
+    tblCap.textContent = pick({
+      vi: 'Cùng mái nhà ở ' + cityName(state.city) + ', ngày ' + DAY_NAMES[state.day].vi + ': hai cách xếp',
+      en: 'The same roof in ' + cityName(state.city) + ', ' + DAY_NAMES[state.day].en + ': two layouts',
+      ja: cityName(state.city) + '、' + DAY_NAMES[state.day].ja + 'の同じ屋根：二つの配置',
+      zh: cityName(state.city) + '同一屋顶，' + DAY_NAMES[state.day].zh + '：两种布置',
+      ko: cityName(state.city) + ', ' + DAY_NAMES[state.day].ko + ' 같은 지붕: 두 가지 배치'
+    });
   }
 
   function render() {
@@ -483,13 +506,17 @@
 
     tOut.textContent = fmtTime(state.t);
     if (pos.alt <= 0.5) {
-      statusEl.textContent = (lang()==='en')
-        ? (fmtTime(state.t) + '. The sun is below the horizon.')
-        : (fmtTime(state.t) + '. Mặt trời đang ở dưới đường chân trời.');
+      statusEl.textContent = fmtTime(state.t) + pick({ vi: '. Mặt trời đang ở dưới đường chân trời.', en: '. The sun is below the horizon.',
+        ja: '。太陽は地平線の下にあります。', zh: '。太阳在地平线以下。', ko: '. 태양이 지평선 아래에 있습니다.' });
     } else {
-      statusEl.textContent = (lang()==='en')
-        ? (fmtTime(state.t) + '. The sun is ' + Math.round(pos.alt) + '° high, toward the ' + dirNameEn(pos.az) + '. ' + shaded.size + ' of ' + idxs.length + ' modules are shaded.')
-        : (fmtTime(state.t) + '. Mặt trời cao ' + Math.round(pos.alt) + '°, ở hướng ' + dirName(pos.az) + '. ' + shaded.size + ' trong ' + idxs.length + ' tấm đang bị che.');
+      var ft = fmtTime(state.t), al = Math.round(pos.alt), dn = dirNameL(pos.az), ns = shaded.size, nt = idxs.length;
+      statusEl.textContent = pick({
+        vi: ft + '. Mặt trời cao ' + al + '°, ở hướng ' + dn + '. ' + ns + ' trong ' + nt + ' tấm đang bị che.',
+        en: ft + '. The sun is ' + al + '° high, toward the ' + dn + '. ' + ns + ' of ' + nt + ' modules are shaded.',
+        ja: ft + '。太陽高度は' + al + '°、方角は' + dn + '。' + nt + '枚中' + ns + '枚のパネルが影に入っています。',
+        zh: ft + '。太阳高度 ' + al + '°，位于' + dn + '方。' + nt + ' 块组件中有 ' + ns + ' 块被遮挡。',
+        ko: ft + '. 태양 고도 ' + al + '°, ' + dn + '쪽. 모듈 ' + nt + '개 중 ' + ns + '개가 그늘에 있습니다.'
+      });
     }
     renderTable(lat, decl);
   }
@@ -677,7 +704,7 @@
   document.addEventListener('anduor-lang', function () {
     if (!sky.isConnected) return; /* trang đã được thay trong khung */
     var lab = document.getElementById('today-label');
-    if (lab && lab.dataset.vi) lab.textContent = (lang()==='en') ? lab.dataset.en : lab.dataset.vi;
+    if (lab && lab.dataset.vi) lab.textContent = lab.dataset[lang()] || lab.dataset.vi;
     tableKey = '';
     refreshBi();
     render();

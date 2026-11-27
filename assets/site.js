@@ -18,10 +18,12 @@
   var BILL_OK = /\.(pdf|jpe?g|png|heic|heif|webp)$/i;
   var BILL_TYPE = /^(application\/pdf|image\/(jpeg|jpg|pjpeg|png|heic|heif|webp))$/i;
 
-  function lang() { return h.dataset.lang === 'en' ? 'en' : 'vi'; }
+  var I18N = window.ANDUOR_I18N;
+  var LANGS = I18N ? I18N.LANGS : ['vi', 'en'];
+  function lang() { return LANGS.indexOf(h.dataset.lang) >= 0 ? h.dataset.lang : 'vi'; }
 
   function applyLang(l) {
-    h.lang = l;
+    h.lang = I18N ? I18N.htmlLang(l) : l;
     h.dataset.lang = l;
     var ti = d.querySelector('title');
     if (ti && ti.dataset[l]) d.title = ti.dataset[l];
@@ -40,7 +42,7 @@
     }
     d.documentElement.dispatchEvent(new CustomEvent('anduor-lang', { detail: l, bubbles: true }));
     document.dispatchEvent(new CustomEvent('anduor-lang', { detail: l }));
-    d.querySelectorAll('option[data-en][data-vi]').forEach(function (o) { o.textContent = o.dataset[l]; });
+    d.querySelectorAll('option[data-en][data-vi]').forEach(function (o) { o.textContent = o.dataset[l] || o.dataset.en; });
     if (typeof updateChecker === 'function') updateChecker();
     if (typeof updateSurvey === 'function') updateSurvey();
   }
@@ -48,7 +50,7 @@
   var lg = d.querySelector('.lang');
   var start = null;
   try { start = localStorage.getItem('anduor-lang'); } catch (e) {}
-  if (start !== 'en' && start !== 'vi') {
+  if (LANGS.indexOf(start) < 0) {
     start = (navigator.language || '').toLowerCase().startsWith('vi') ? 'vi' : 'vi';
     /* Trang mặc định tiếng Việt; người dùng vẫn đổi EN được. */
   }
@@ -57,6 +59,7 @@
     lg.addEventListener('click', function (e) {
       var b = e.target.closest('button');
       if (!b) return;
+      if (LANGS.indexOf(b.dataset.set) < 0) return;
       applyLang(b.dataset.set);
       try { localStorage.setItem('anduor-lang', b.dataset.set); } catch (err) {}
     });
@@ -118,15 +121,18 @@
   var chkCopy = d.getElementById('chk-copy');
   var chkStatus = d.getElementById('chk-copy-status');
 
+  function qText(b, L) {
+    var k = 'q' + L.charAt(0).toUpperCase() + L.slice(1);
+    return (L !== 'vi' && b.dataset[k]) ? b.dataset[k] : (L !== 'vi' && b.dataset.qEn ? b.dataset.qEn : b.dataset.q);
+  }
   function missing() { return boxes.filter(function (b) { return !b.checked; }); }
 
   function updateChecker() {
     if (!chkCount || !boxes.length) return;
     var total = boxes.length, miss = missing(), done = total - miss.length;
     var L = lang();
-    chkCount.textContent = L === 'en'
-      ? ('You have ticked ' + done + ' of ' + total + ' items')
-      : ('Quý khách đã đánh dấu ' + done + ' trong ' + total + ' mục');
+    chkCount.textContent = T('You have ticked ' + done + ' of ' + total + ' items',
+      'Quý khách đã đánh dấu ' + done + ' trong ' + total + ' mục');
     if (chkMeter) chkMeter.style.width = (done / total * 100) + '%';
     if (chkWarn) chkWarn.hidden = !miss.some(function (b) { return b.dataset.critical === '1'; });
     if (chkDone) chkDone.hidden = miss.length !== 0;
@@ -134,7 +140,7 @@
     if (chkQs) {
       chkQs.replaceChildren.apply(chkQs, miss.map(function (b) {
         var li = d.createElement('li');
-        li.textContent = (L === 'en' && b.dataset.qEn) ? b.dataset.qEn : b.dataset.q;
+        li.textContent = qText(b, L);
         return li;
       }));
     }
@@ -149,12 +155,10 @@
     chkCopy.addEventListener('click', function () {
       var L = lang();
       var lines = missing().map(function (b, i) {
-        var q = (L === 'en' && b.dataset.qEn) ? b.dataset.qEn : b.dataset.q;
+        var q = qText(b, L);
         return (i + 1) + '. ' + q;
       });
-      var text = (L === 'en'
-        ? 'Questions about this solar quotation:\n'
-        : 'Câu hỏi về báo giá hệ điện mặt trời:\n') + lines.join('\n');
+      var text = T('Questions about this solar quotation:\n', 'Câu hỏi về báo giá hệ điện mặt trời:\n') + lines.join('\n');
       function fallback() {
         var ok = false;
         try {
@@ -169,14 +173,13 @@
           ta.remove();
         } catch (e) { ok = false; }
         chkStatus.textContent = ok
-          ? (L === 'en' ? 'Copied.' : 'Đã sao chép.')
-          : (L === 'en'
-            ? 'The browser blocked copying. Please select the list above and copy it yourself.'
-            : 'Trình duyệt chặn sao chép. Hãy bôi đen danh sách câu hỏi ở trên để sao chép.');
+          ? T('Copied.', 'Đã sao chép.')
+          : T('The browser blocked copying. Please select the list above and copy it yourself.',
+            'Trình duyệt chặn sao chép. Hãy bôi đen danh sách câu hỏi ở trên để sao chép.');
       }
       try {
         navigator.clipboard.writeText(text).then(function () {
-          chkStatus.textContent = L === 'en' ? 'Copied.' : 'Đã sao chép.';
+          chkStatus.textContent = T('Copied.', 'Đã sao chép.');
         }, fallback);
       } catch (e) { fallback(); }
     });
@@ -201,9 +204,7 @@
     if (!svProgress || !svBoxes.length) return;
     var n = 0;
     svBoxes.forEach(function (b) { if (b.checked) n++; });
-    svProgress.textContent = lang() === 'en'
-      ? ('Ready: ' + n + ' of ' + svBoxes.length)
-      : ('Đã có ' + n + ' trong ' + svBoxes.length);
+    svProgress.textContent = T('Ready: ' + n + ' of ' + svBoxes.length, 'Đã có ' + n + ' trong ' + svBoxes.length);
     if (canStore) {
       try { localStorage.setItem(STORE_KEY, JSON.stringify(svBoxes.map(function (b) { return b.checked; }))); } catch (e) {}
     }
@@ -221,11 +222,13 @@
   var billsList = d.getElementById('bills-list');
   var billFiles = [];
 
-  function T(en, vi) { return lang() === 'en' ? en : vi; }
+  function T(en, vi) { return I18N ? I18N.t(en, vi, lang()) : (lang() === 'en' ? en : vi); }
+  /* Tạo một span cho mỗi ngôn ngữ; CSS chỉ hiện span của ngôn ngữ đang chọn. */
   function biSpan(en, vi) {
     var f = d.createDocumentFragment();
-    [['en', en], ['vi', vi]].forEach(function (p) {
-      var s = d.createElement('span'); s.lang = p[0]; s.setAttribute('data-l', p[0]); s.textContent = p[1]; f.appendChild(s);
+    LANGS.forEach(function (l) {
+      var txt = I18N ? I18N.t(en, vi, l) : (l === 'en' ? en : vi);
+      var s = d.createElement('span'); s.lang = I18N ? I18N.htmlLang(l) : l; s.setAttribute('data-l', l); s.textContent = txt; f.appendChild(s);
     });
     return f;
   }
@@ -273,8 +276,8 @@
       rm.type = 'button';
       rm.className = 'frm';
       rm.setAttribute('data-i', String(i));
-      rm.textContent = lang() === 'en' ? 'Remove' : 'Gỡ';
-      rm.setAttribute('aria-label', (lang() === 'en' ? 'Remove ' : 'Gỡ ') + file.name);
+      rm.textContent = T('Remove', 'Gỡ');
+      rm.setAttribute('aria-label', T('Remove ' + file.name, 'Gỡ ' + file.name));
       li.appendChild(name);
       li.appendChild(size);
       li.appendChild(rm);
@@ -300,17 +303,17 @@
     var rejected = [];
     Array.prototype.forEach.call(list || [], function (file) {
       if (!billAllowed(file)) {
-        rejected.push(file.name + (L === 'en' ? ' (file type not accepted)' : ' (định dạng chưa nhận)'));
+        rejected.push(file.name + T(' (file type not accepted)', ' (định dạng chưa nhận)'));
         return;
       }
       if (file.size > MAX_BILL_BYTES) {
-        rejected.push(file.name + (L === 'en' ? ' (over 10 MB)' : ' (vượt 10 MB)'));
+        rejected.push(file.name + T(' (over 10 MB)', ' (vượt 10 MB)'));
         return;
       }
       var exists = billFiles.some(function (f) { return sameFile(f, file); });
       if (exists) return;
       if (billFiles.length >= MAX_BILLS) {
-        rejected.push(file.name + (L === 'en' ? ' (5 files at most)' : ' (tối đa 5 tệp)'));
+        rejected.push(file.name + T(' (5 files at most)', ' (tối đa 5 tệp)'));
         return;
       }
       billFiles.push(file);
@@ -352,6 +355,9 @@
     var en = dd + ' ' + MONTHS_EN[mo - 1] + ' ' + y;
     d.querySelectorAll('.legal-date-vi').forEach(function (n) { n.textContent = vi; });
     d.querySelectorAll('.legal-date-en').forEach(function (n) { n.textContent = en; });
+    var cjk = y + '年' + mo + '月' + dd + '日';
+    d.querySelectorAll('.legal-date-ja, .legal-date-zh').forEach(function (n) { n.textContent = cjk; });
+    d.querySelectorAll('.legal-date-ko').forEach(function (n) { n.textContent = y + '년 ' + mo + '월 ' + dd + '일'; });
   })();
 
   /* --- Ô chọn tỉnh/thành: gõ vài chữ, gợi ý theo tên mới, tên tỉnh cũ, chữ viết tắt; chỉ nhận giá trị trong danh sách --- */
@@ -417,7 +423,10 @@
     if (former) pvNote.appendChild(biSpan(former + ' is now part of ' + name + '.', former + ' nay thuộc ' + name + '.'));
   }
   function pvPlaceholder() {
-    if (pvInput && pvInput.dataset['ph' + (lang() === 'en' ? 'En' : 'Vi')]) pvInput.placeholder = pvInput.dataset[lang() === 'en' ? 'phEn' : 'phVi'];
+    if (!pvInput) return;
+    var l = lang(), k = 'ph' + l.charAt(0).toUpperCase() + l.slice(1);
+    var ph = pvInput.dataset[k] || pvInput.dataset.phEn;
+    if (ph) pvInput.placeholder = ph;
   }
   function pvClose() {
     if (!pvList) return;
@@ -822,20 +831,18 @@
         });
         if (names.length) {
           body.push('');
-          body.push(L === 'en'
-            ? 'Selected bill files (please attach them to this email):'
-            : 'Tệp hóa đơn đã chọn (xin đính kèm vào email này):');
+          body.push(T('Selected bill files (please attach them to this email):',
+            'Tệp hóa đơn đã chọn (xin đính kèm vào email này):'));
           names.forEach(function (n) { body.push('- ' + n); });
         } else {
           body.push('');
-          body.push(L === 'en'
-            ? 'No bill file was selected in the form. Please attach the bills to this email.'
-            : 'Chưa chọn tệp hóa đơn trên biểu mẫu. Xin đính kèm hóa đơn vào email này.');
+          body.push(T('No bill file was selected in the form. Please attach the bills to this email.',
+            'Chưa chọn tệp hóa đơn trên biểu mẫu. Xin đính kèm hóa đơn vào email này.'));
         }
         setStatus('ok', 'Your email app has opened with the details filled in. Please attach the bills and send it to ' + email + '.',
           'Ứng dụng email đã mở với thông tin quý khách vừa nhập. Quý khách đính kèm hóa đơn rồi gửi tới ' + email + '.');
         location.href = 'mailto:' + email
-          + '?subject=' + encodeURIComponent(L === 'en' ? 'ANDUOR enquiry' : 'Liên hệ ANDUOR')
+          + '?subject=' + encodeURIComponent(T('ANDUOR enquiry', 'Liên hệ ANDUOR'))
           + '&body=' + encodeURIComponent(body.join('\n'));
       }
 
@@ -856,7 +863,7 @@
       });
       billFiles.forEach(function (f) { payload.append('bills', f, f.name); });
 
-      formNote.textContent = L === 'en' ? 'Sending…' : 'Đang gửi…';
+      formNote.textContent = T('Sending…', 'Đang gửi…');
       if (submitBtn) submitBtn.disabled = true;
       fetch(endpoint, { method: 'POST', body: payload, credentials: 'omit' })
         .then(function (res) {
@@ -867,9 +874,8 @@
           renderBills();
         })
         .catch(function () {
-          mailtoFallback(L === 'en'
-            ? 'The intake address could not receive the files. Please email the bills to ' + email + '.'
-            : 'Địa chỉ tiếp nhận chưa nhận được tệp. Xin gửi hóa đơn tới ' + email + '.');
+          mailtoFallback(T('The intake address could not receive the files. Please email the bills to ' + email + '.',
+            'Địa chỉ tiếp nhận chưa nhận được tệp. Xin gửi hóa đơn tới ' + email + '.'));
         })
         .then(function () {
           if (submitBtn) submitBtn.disabled = false;

@@ -8,8 +8,8 @@
   var d = document, h = d.documentElement;
   var MQ = '(max-width: 760px)';
   function mobile() { return window.matchMedia ? window.matchMedia(MQ).matches : (window.innerWidth <= 760); }
-  function L() { return h.getAttribute('data-lang') === 'en' ? 'en' : 'vi'; }
-  var TXT = { open: { vi: 'Mở menu', en: 'Open menu' }, close: { vi: 'Đóng menu', en: 'Close menu' } };
+  function L() { var l = h.getAttribute('data-lang'); return (l === 'en' || l === 'ja' || l === 'zh' || l === 'ko') ? l : 'vi'; }
+  var TXT = { open: { vi: 'Mở menu', en: 'Open menu', ja: 'メニューを開く', zh: '打开菜单', ko: '메뉴 열기' }, close: { vi: 'Đóng menu', en: 'Close menu', ja: 'メニューを閉じる', zh: '关闭菜单', ko: '메뉴 닫기' } };
 
   var hd = d.querySelector('.hd'), bar = hd && hd.querySelector('.bar'), nav = hd && hd.querySelector('.nav');
   if (!hd || !bar || !nav) return;
