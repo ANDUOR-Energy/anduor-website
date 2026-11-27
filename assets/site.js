@@ -236,16 +236,6 @@
     try { return !!(window.google && google.script && google.script.run); } catch (e) { return false; }
   }
 
-  function readyEndpoint(raw) {
-    raw = (raw || '').trim();
-    if (!raw || /^\[(CHỜ CHỐT|TO BE CONFIRMED)\]$/i.test(raw)) return '';
-    try {
-      var u = new URL(raw, location.href);
-      if (u.protocol === 'http:' || u.protocol === 'https:') return u.href;
-    } catch (e) {}
-    return '';
-  }
-
   function billAllowed(file) {
     return BILL_OK.test(file.name) || BILL_TYPE.test(file.type || '');
   }
@@ -716,14 +706,6 @@
     o.lang = lang();
     return o;
   }
-  function mailLink() {
-    var a = d.createElement('a');
-    a.className = 'btn btn-s mt8';
-    a.href = 'mailto:' + (CONFIG.email || 'ANDUOR.Energy@gmail.com') + '?subject=' + encodeURIComponent(T('ANDUOR enquiry', 'Liên hệ ANDUOR'));
-    a.target = '_top';
-    a.appendChild(biSpan('Email ANDUOR.Energy@gmail.com', 'Gửi email tới ANDUOR.Energy@gmail.com'));
-    return a;
-  }
   function explain(err) {
     var code = String((err && err.message) || err || '');
     var detail = String((err && err.detail) || '');
@@ -801,84 +783,167 @@
       var m = explain(err);
       setStatus('err',
         'The request could not be sent (' + m[0] + '). Please try again, or email the bills to ANDUOR.Energy@gmail.com.',
-        'Chưa gửi được yêu cầu (' + m[1] + '). Quý khách vui lòng thử lại, hoặc gửi hóa đơn qua email tới ANDUOR.Energy@gmail.com.', mailLink());
+        'Chưa gửi được yêu cầu (' + m[1] + '). Quý khách vui lòng thử lại, hoặc gửi hóa đơn qua email tới ANDUOR.Energy@gmail.com.');
       try { formNote.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {}
     });
+  }
+
+  /* ---------- v3.22: gửi thẳng về email qua FormSubmit (khi chưa có APPS_SCRIPT_URL). Không bao giờ mở mailto. ----------
+     - Không có tệp: fetch POST tới https://formsubmit.co/ajax/<email> (FormData, Accept: application/json), đọc JSON.
+     - Có tệp: điểm AJAX của FormSubmit bỏ tệp đính kèm, nên gửi biểu mẫu multipart/form-data tới https://formsubmit.co/<email>
+       trong một khung ẩn (iframe) trên cùng trang; FormSubmit chuyển khung tới gui-thanh-cong.html (_next) khi đã nhận. */
+  var FS_EMAIL = CONFIG.email || 'ANDUOR.Energy@gmail.com';
+  var FS_AJAX = 'https://formsubmit.co/ajax/' + FS_EMAIL;
+  var FS_FORM = 'https://formsubmit.co/' + FS_EMAIL;
+  var FS_MAX_TOTAL = 10 * 1024 * 1024;
+  var FS_TIMEOUT = (window.__ANDUOR_TIMEOUTS && window.__ANDUOR_TIMEOUTS.fs) || 90000;
+
+  function optText(sel) {
+    if (!sel) return '';
+    var o = sel.options[sel.selectedIndex];
+    if (!o) return '';
+    return (o.dataset.vi || o.textContent) + (o.dataset.en ? ' (' + o.dataset.en + ')' : '');
+  }
+  function fsFields() {
+    var g = function (n) { return form.querySelector('[name="' + n + '"]'); };
+    var v = function (n) { var el = g(n); return el ? String(el.value || '').trim() : ''; };
+    var name = v('name'), province = v('province') || (pvInput ? pvInput.value.trim() : '');
+    var files = billFiles.map(function (f) { return f.name + ' (' + formatSize(f.size) + ')'; });
+    var now = new Date(Date.now() + 7 * 3600 * 1000).toISOString().replace('T', ' ').slice(0, 16) + ' (UTC+7)';
+    var rows = [
+      ['_subject', 'ANDUOR – Yêu cầu tính công suất / Sizing request: ' + (name || '-') + (province ? ' · ' + province : '')],
+      ['_template', 'table'],
+      ['_captcha', 'false'],
+      ['Họ tên (Customer name)', name],
+      ['Zalo / Điện thoại (Phone)', v('phone') || '-'],
+      ['Email', v('email') || '-'],
+      ['Tỉnh/thành (Province/City)', province || '-'],
+      ['Loại công trình (Building type)', optText(g('type'))],
+      ['Tiền điện mỗi tháng (Monthly bill)', v('bill') || '-'],
+      ['Điện (Supply)', optText(g('phase'))],
+      ['Ghi chú (Notes)', v('note') || '-'],
+      ['Tệp hóa đơn (Bill files)', files.length ? files.join('; ') : 'Không có (none)'],
+      ['Ngôn ngữ trang (Page language)', lang()],
+      ['Đồng ý xử lý dữ liệu (Consent)', 'Có (yes) · ' + now],
+      ['Trang (Page)', location.href.split('#')[0]]
+    ];
+    var em = v('email');
+    if (em && EMAIL_RE.test(em)) rows.push(['_replyto', em]);
+    var hp = v('website');
+    if (hp) rows.push(['_honey', hp]);
+    return rows;
+  }
+  function fsError(code, detail) { var e = new Error(code); if (detail) e.detail = detail; return e; }
+
+  function fsSendAjax(rows) {
+    var fd = new FormData();
+    rows.forEach(function (r) { fd.append(r[0], r[1]); });
+    var ctl = ('AbortController' in window) ? new AbortController() : null;
+    var timer = setTimeout(function () { if (ctl) ctl.abort(); }, FS_TIMEOUT);
+    return fetch(FS_AJAX, { method: 'POST', body: fd, headers: { Accept: 'application/json' }, credentials: 'omit', signal: ctl ? ctl.signal : undefined })
+      .catch(function (err) { throw fsError(err && err.name === 'AbortError' ? 'timeout' : 'network'); })
+      .then(function (res) {
+        return res.json().catch(function () { throw fsError('bad_response'); }).then(function (data) {
+          if (res.ok && data && String(data.success) === 'true') return data;
+          throw fsError('fs_rejected', data && data.message ? String(data.message) : ('HTTP ' + res.status));
+        });
+      })
+      .then(function (d) { clearTimeout(timer); return d; }, function (e) { clearTimeout(timer); throw e; });
+  }
+
+  function fsSendWithFiles(rows, files) {
+    return new Promise(function (resolve, reject) {
+      var canDT = false;
+      try { canDT = typeof DataTransfer === 'function' && !!new DataTransfer().items; } catch (e) { canDT = false; }
+      if (!canDT) { reject(fsError('file_attach_unsupported')); return; }
+      var id = 'anduor-fs-' + Date.now().toString(36);
+      var nextUrl = new URL('gui-thanh-cong.html?ref=' + id, location.href).href;
+      var ifr = d.createElement('iframe');
+      ifr.name = id; ifr.title = 'ANDUOR'; ifr.setAttribute('aria-hidden', 'true'); ifr.tabIndex = -1;
+      ifr.style.cssText = 'position:absolute;width:1px;height:1px;border:0;left:-9999px;top:0;visibility:hidden';
+      var f = d.createElement('form');
+      f.method = 'POST'; f.action = FS_FORM; f.target = id; f.enctype = 'multipart/form-data';
+      f.setAttribute('accept-charset', 'UTF-8'); f.hidden = true;
+      rows.concat([['_next', nextUrl]]).forEach(function (r) {
+        var i = d.createElement('input'); i.type = 'hidden'; i.name = r[0]; i.value = r[1]; f.appendChild(i);
+      });
+      files.forEach(function (file, k) {
+        var dt = new DataTransfer(); dt.items.add(file);
+        var fi = d.createElement('input'); fi.type = 'file'; fi.name = 'attachment' + (k + 1); fi.files = dt.files; f.appendChild(fi);
+      });
+      var settled = false;
+      function done(ok, err) {
+        if (settled) return; settled = true; clearTimeout(timer);
+        setTimeout(function () { try { f.remove(); ifr.remove(); } catch (e) {} }, 1000);
+        if (ok) resolve(); else reject(err);
+      }
+      var timer = setTimeout(function () { done(false, fsError('timeout')); }, FS_TIMEOUT);
+      var submitted = false;
+      ifr.addEventListener('load', function () {
+        if (!submitted) return;
+        var href = '';
+        try { href = String(ifr.contentWindow.location.href); } catch (e) { href = ''; }
+        if (href.indexOf('gui-thanh-cong.html') !== -1 && href.indexOf(id) !== -1) done(true);
+        else done(false, fsError('fs_unconfirmed'));
+      });
+      d.body.appendChild(ifr);
+      d.body.appendChild(f);
+      setTimeout(function () { submitted = true; f.submit(); }, 0);
+    });
+  }
+
+  function fsExplain(err) {
+    var code = String((err && err.message) || '');
+    var M = {
+      timeout: ['the server did not answer in time', 'máy chủ không phản hồi kịp'],
+      network: ['could not reach the server', 'không kết nối được máy chủ'],
+      bad_response: ['the server answered in an unexpected format', 'máy chủ trả lời không đúng định dạng'],
+      fs_rejected: ['the email service did not accept the request', 'dịch vụ email chưa nhận yêu cầu'],
+      fs_unconfirmed: ['the email service did not confirm receipt', 'dịch vụ email chưa xác nhận đã nhận'],
+      file_attach_unsupported: ['this browser cannot attach files to the form', 'trình duyệt này không đính kèm được tệp vào biểu mẫu']
+    };
+    return M[code] || M.network;
   }
 
   if (form) {
     form.addEventListener('submit', function (e) {
       e.preventDefault();
-      var L = lang();
       var submitBtn = form.querySelector('[type="submit"]');
       if (submitBtn && submitBtn.disabled) return;
       clearErrors();
       setStatus('');
       var errs = validate();
+      var gas = hasGas();
+      if (!gas) {
+        var total = billFiles.reduce(function (a, f) { return a + f.size; }, 0);
+        if (total > FS_MAX_TOTAL) errs.push({ el: billsInput, en: 'The attached files must total 10 MB or less.', vi: 'Tổng dung lượng tệp đính kèm không quá 10 MB.' });
+      }
       if (errs.length) { showErrors(errs); return; }
-      if (hasGas()) { sendViaGas(submitBtn); return; }
-      var email = CONFIG.email || 'ANDUOR.Energy@gmail.com';
-      var endpoint = readyEndpoint(form.getAttribute('data-endpoint'));
-      var names = billFiles.map(function (f) { return f.name + ' (' + formatSize(f.size) + ')'; });
+      if (gas) { sendViaGas(submitBtn); return; }
 
-      function mailtoFallback(prefix) {
-        var fd = new FormData(form);
-        var body = [];
-        if (prefix) body.push(prefix, '');
-        fd.forEach(function (v, k) {
-          if (k === 'consent' || k === 'bills' || k === 'website') return;
-          body.push(k + ': ' + v);
-        });
-        if (names.length) {
-          body.push('');
-          body.push(T('Selected bill files (please attach them to this email):',
-            'Tệp hóa đơn đã chọn (xin đính kèm vào email này):'));
-          names.forEach(function (n) { body.push('- ' + n); });
-        } else {
-          body.push('');
-          body.push(T('No bill file was selected in the form. Please attach the bills to this email.',
-            'Chưa chọn tệp hóa đơn trên biểu mẫu. Xin đính kèm hóa đơn vào email này.'));
-        }
-        setStatus('ok', 'Your email app has opened with the details filled in. Please attach the bills and send it to ' + email + '.',
-          'Ứng dụng email đã mở với thông tin quý khách vừa nhập. Quý khách đính kèm hóa đơn rồi gửi tới ' + email + '.');
-        location.href = 'mailto:' + email
-          + '?subject=' + encodeURIComponent(T('ANDUOR enquiry', 'Liên hệ ANDUOR'))
-          + '&body=' + encodeURIComponent(body.join('\n'));
-      }
-
-      if (!endpoint) {
-        mailtoFallback('');
-        return;
-      }
-
-      var payload = new FormData();
-      Array.prototype.forEach.call(form.elements, function (el) {
-        if (!el.name || el.disabled) return;
-        if (el.type === 'file' || el.name === 'bills') return;
-        if (el.type === 'checkbox' || el.type === 'radio') {
-          if (el.checked) payload.append(el.name, el.value || 'on');
-        } else if (el.tagName !== 'BUTTON') {
-          payload.append(el.name, el.value);
-        }
-      });
-      billFiles.forEach(function (f) { payload.append('bills', f, f.name); });
-
-      formNote.textContent = T('Sending…', 'Đang gửi…');
+      var rows = fsFields();
+      var files = billFiles.slice();
       if (submitBtn) submitBtn.disabled = true;
-      fetch(endpoint, { method: 'POST', body: payload, credentials: 'omit' })
-        .then(function (res) {
-          if (!res.ok) throw new Error('HTTP ' + res.status);
-          setStatus('ok', 'The message and bills have been sent.', 'Đã gửi lời nhắn và hóa đơn.');
+      form.setAttribute('aria-busy', 'true');
+      formNote.textContent = files.length ? T('Sending the details and ' + files.length + ' file(s)…', 'Đang gửi thông tin và ' + files.length + ' tệp…') : T('Sending…', 'Đang gửi…');
+      (files.length ? fsSendWithFiles(rows, files) : fsSendAjax(rows))
+        .then(function () {
+          setStatus('ok',
+            'Thank you. ANDUOR has received your request' + (files.length ? ' and ' + files.length + ' file(s)' : '') + '. We will reply by the telephone number or email you gave.',
+            'Cảm ơn quý khách. ANDUOR đã nhận yêu cầu' + (files.length ? ' và ' + files.length + ' tệp' : '') + '. Chúng tôi sẽ liên hệ lại qua số điện thoại hoặc email quý khách để lại.');
           form.reset();
           billFiles = [];
           renderBills();
-        })
-        .catch(function () {
-          mailtoFallback(T('The intake address could not receive the files. Please email the bills to ' + email + '.',
-            'Địa chỉ tiếp nhận chưa nhận được tệp. Xin gửi hóa đơn tới ' + email + '.'));
+        }, function (err) {
+          var m = fsExplain(err);
+          setStatus('err',
+            'The request could not be sent (' + m[0] + '). Please try again in a moment, or contact ANDUOR.Energy@gmail.com / +84 976 350 466.',
+            'Chưa gửi được yêu cầu (' + m[1] + '). Quý khách vui lòng thử lại sau ít phút, hoặc liên hệ ANDUOR.Energy@gmail.com / +84 976 350 466.');
         })
         .then(function () {
           if (submitBtn) submitBtn.disabled = false;
+          form.removeAttribute('aria-busy');
+          try { formNote.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (er) {}
         });
     });
   }

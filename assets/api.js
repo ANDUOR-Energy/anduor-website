@@ -5,7 +5,7 @@
    - Content-Type: text/plain để trình duyệt KHÔNG gửi yêu cầu kiểm tra trước (CORS preflight);
      Apps Script đọc thân yêu cầu là JSON và trả JSON qua ContentService.
    - Hết giờ, chia nhỏ tệp 2 MB và báo lỗi vẫn do site.js / feedback.js lo như bản Apps Script.
-   - APPS_SCRIPT_URL để trống: không tạo cầu nối, form tự chuyển sang mở email. */
+   - APPS_SCRIPT_URL để trống: không tạo cầu nối, form gửi qua FormSubmit (xem site.js). */
 (function () {
   'use strict';
   var URL_ = String(window.APPS_SCRIPT_URL || '').trim();

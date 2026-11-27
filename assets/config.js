@@ -1,7 +1,7 @@
 /* ===== ĐỊA CHỈ MÁY CHỦ (Apps Script Web app) =====
    Dán địa chỉ Web app kết thúc bằng /exec vào giữa hai dấu nháy, ví dụ:
    window.APPS_SCRIPT_URL = 'https://script.google.com/macros/s/XXXXXXXX/exec';
-   Để trống: form chuyển sang mở email (không tải được hóa đơn), nút Góp ý báo chưa gửi được.
+   Để trống (mặc định v3.22): form gửi thẳng thông tin và hóa đơn về ANDUOR.Energy@gmail.com qua FormSubmit (formsubmit.co), không mở ứng dụng email.
    Địa chỉ này không phải mật khẩu; ai xem mã trang cũng thấy được. Không dán khóa bí mật nào vào đây. */
 window.APPS_SCRIPT_URL = '';
 

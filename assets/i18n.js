@@ -63,6 +63,14 @@
     ['Your email app has opened with the details filled in. Please attach the bills and send it to {0}.', '入力内容が記入された状態でメールアプリが開きました。請求書を添付して {0} へ送信してください。', '邮件应用已打开并填好信息。请附上电费单后发送至 {0}。', '입력한 내용이 채워진 상태로 이메일 앱이 열렸습니다. 고지서를 첨부해 {0}(으)로 보내 주세요.'],
     ['The message and bills have been sent.', 'メッセージと請求書を送信しました。', '留言和电费单已发送。', '메시지와 고지서를 보냈습니다.'],
     ['The intake address could not receive the files. Please email the bills to {0}.', '受付先がファイルを受け取れませんでした。請求書を {0} へメールでお送りください。', '接收地址未能收到文件。请将电费单发送至 {0}。', '접수 주소가 파일을 받지 못했습니다. 고지서를 {0}(으)로 이메일로 보내 주세요.'],
+    ['The attached files must total 10 MB or less.', '添付ファイルの合計は10 MB以下にしてください。', '附件总大小不得超过 10 MB。', '첨부 파일은 합계 10 MB 이하여야 합니다.'],
+    ['Sending the details and {d0} file(s)…', '入力内容とファイル{d0}件を送信中…', '正在发送信息和 {d0} 个文件…', '입력 내용과 파일 {d0}개를 보내는 중…'],
+    ['Thank you. ANDUOR has received your request and {d0} file(s). We will reply by the telephone number or email you gave.', 'ありがとうございます。ANDUORはリクエストとファイル{d0}件を受け付けました。ご記入の電話番号またはメールアドレスにご連絡します。', '谢谢。ANDUOR 已收到您的请求和 {d0} 个文件，我们将通过您留下的电话或电子邮箱回复。', '감사합니다. ANDUOR가 요청과 파일 {d0}개를 받았습니다. 남겨 주신 전화번호나 이메일로 연락드리겠습니다.'],
+    ['Thank you. ANDUOR has received your request. We will reply by the telephone number or email you gave.', 'ありがとうございます。ANDUORはリクエストを受け付けました。ご記入の電話番号またはメールアドレスにご連絡します。', '谢谢。ANDUOR 已收到您的请求，我们将通过您留下的电话或电子邮箱回复。', '감사합니다. ANDUOR가 요청을 받았습니다. 남겨 주신 전화번호나 이메일로 연락드리겠습니다.'],
+    ['The request could not be sent ({0}). Please try again in a moment, or contact ANDUOR.Energy@gmail.com / +84 976 350 466.', 'リクエストを送信できませんでした（{0}）。少し時間をおいて再度お試しいただくか、ANDUOR.Energy@gmail.com / +84 976 350 466 までご連絡ください。', '请求未能发送（{0}）。请稍后重试，或联系 ANDUOR.Energy@gmail.com / +84 976 350 466。', '요청을 보내지 못했습니다({0}). 잠시 후 다시 시도하시거나 ANDUOR.Energy@gmail.com / +84 976 350 466으로 연락해 주세요.'],
+    ['the email service did not accept the request', 'メール送信サービスがリクエストを受け付けませんでした', '邮件服务未接受该请求', '이메일 서비스가 요청을 받지 않았습니다'],
+    ['the email service did not confirm receipt', 'メール送信サービスから受信の確認がありませんでした', '邮件服务未确认已收到', '이메일 서비스가 수신을 확인하지 않았습니다'],
+    ['this browser cannot attach files to the form', 'このブラウザではフォームにファイルを添付できません', '此浏览器无法在表单中附加文件', '이 브라우저에서는 양식에 파일을 첨부할 수 없습니다'],
     ['Open menu', 'メニューを開く', '打开菜单', '메뉴 열기'],
     ['Close menu', 'メニューを閉じる', '关闭菜单', '메뉴 닫기']
   ];
