@@ -71,6 +71,7 @@
     ['the email service did not accept the request', 'メール送信サービスがリクエストを受け付けませんでした', '邮件服务未接受该请求', '이메일 서비스가 요청을 받지 않았습니다'],
     ['the email service did not confirm receipt', 'メール送信サービスから受信の確認がありませんでした', '邮件服务未确认已收到', '이메일 서비스가 수신을 확인하지 않았습니다'],
     ['this browser cannot attach files to the form', 'このブラウザではフォームにファイルを添付できません', '此浏览器无法在表单中附加文件', '이 브라우저에서는 양식에 파일을 첨부할 수 없습니다'],
+    ['the email service is waiting for ANDUOR to activate the form', 'メール送信サービスがANDUORによるフォームの有効化を待っています', '邮件服务正在等待 ANDUOR 激活表单', '이메일 서비스가 ANDUOR의 양식 활성화를 기다리고 있습니다'],
     ['Open menu', 'メニューを開く', '打开菜单', '메뉴 열기'],
     ['Close menu', 'メニューを閉じる', '关闭菜单', '메뉴 닫기']
   ];

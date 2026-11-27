@@ -788,10 +788,12 @@
     });
   }
 
-  /* ---------- v3.22: gửi thẳng về email qua FormSubmit (khi chưa có APPS_SCRIPT_URL). Không bao giờ mở mailto. ----------
-     - Không có tệp: fetch POST tới https://formsubmit.co/ajax/<email> (FormData, Accept: application/json), đọc JSON.
-     - Có tệp: điểm AJAX của FormSubmit bỏ tệp đính kèm, nên gửi biểu mẫu multipart/form-data tới https://formsubmit.co/<email>
-       trong một khung ẩn (iframe) trên cùng trang; FormSubmit chuyển khung tới gui-thanh-cong.html (_next) khi đã nhận. */
+  /* ---------- v3.23: gửi thẳng về email qua FormSubmit (khi chưa có APPS_SCRIPT_URL). Không bao giờ mở mailto. ----------
+     - Không có tệp: fetch POST tới https://formsubmit.co/ajax/<email> (FormData), đọc JSON; chỉ thành công khi success === "true".
+     - Có tệp: điểm /ajax/ trả "true" nhưng bỏ tệp, nên fetch POST multipart (FormData + attachment1..5) tới https://formsubmit.co/<email>
+       với redirect:'manual'. FormSubmit nhận xong thì trả 302 về _next -> trình duyệt báo 'opaqueredirect' = thành công.
+       Nếu FormSubmit trả trang HTML (chưa kích hoạt, lỗi...) thì đọc được nhờ Access-Control-Allow-Origin: * và báo đúng lý do.
+       (v3.22 dùng iframe ẩn: trang HTML của FormSubmit nằm khác tên miền nên không đọc được -> luôn báo "chưa xác nhận".) */
   var FS_EMAIL = CONFIG.email || 'ANDUOR.Energy@gmail.com';
   var FS_AJAX = 'https://formsubmit.co/ajax/' + FS_EMAIL;
   var FS_FORM = 'https://formsubmit.co/' + FS_EMAIL;
@@ -845,51 +847,41 @@
       .then(function (res) {
         return res.json().catch(function () { throw fsError('bad_response'); }).then(function (data) {
           if (res.ok && data && String(data.success) === 'true') return data;
-          throw fsError('fs_rejected', data && data.message ? String(data.message) : ('HTTP ' + res.status));
+          var msg = data && data.message ? String(data.message) : ('HTTP ' + res.status);
+          throw fsError(/activation/i.test(msg) ? 'fs_activation' : 'fs_rejected', msg);
         });
       })
       .then(function (d) { clearTimeout(timer); return d; }, function (e) { clearTimeout(timer); throw e; });
   }
 
+  function fsPageText(html) {
+    return String(html || '').replace(/<(head|script|style)[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/&#039;|&apos;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+  }
+  function fsClassify(text, status) {
+    if (/needs?\s+activation|activate\s+form/i.test(text)) return fsError('fs_activation', text.slice(0, 300));
+    if (/submitted successfully|thanks?\s*(you)?\s*!/i.test(text) && !/error|unable/i.test(text)) return null;
+    return fsError('fs_rejected', (text || ('HTTP ' + status)).slice(0, 300));
+  }
+
   function fsSendWithFiles(rows, files) {
-    return new Promise(function (resolve, reject) {
-      var canDT = false;
-      try { canDT = typeof DataTransfer === 'function' && !!new DataTransfer().items; } catch (e) { canDT = false; }
-      if (!canDT) { reject(fsError('file_attach_unsupported')); return; }
-      var id = 'anduor-fs-' + Date.now().toString(36);
-      var nextUrl = new URL('gui-thanh-cong.html?ref=' + id, location.href).href;
-      var ifr = d.createElement('iframe');
-      ifr.name = id; ifr.title = 'ANDUOR'; ifr.setAttribute('aria-hidden', 'true'); ifr.tabIndex = -1;
-      ifr.style.cssText = 'position:absolute;width:1px;height:1px;border:0;left:-9999px;top:0;visibility:hidden';
-      var f = d.createElement('form');
-      f.method = 'POST'; f.action = FS_FORM; f.target = id; f.enctype = 'multipart/form-data';
-      f.setAttribute('accept-charset', 'UTF-8'); f.hidden = true;
-      rows.concat([['_next', nextUrl]]).forEach(function (r) {
-        var i = d.createElement('input'); i.type = 'hidden'; i.name = r[0]; i.value = r[1]; f.appendChild(i);
-      });
-      files.forEach(function (file, k) {
-        var dt = new DataTransfer(); dt.items.add(file);
-        var fi = d.createElement('input'); fi.type = 'file'; fi.name = 'attachment' + (k + 1); fi.files = dt.files; f.appendChild(fi);
-      });
-      var settled = false;
-      function done(ok, err) {
-        if (settled) return; settled = true; clearTimeout(timer);
-        setTimeout(function () { try { f.remove(); ifr.remove(); } catch (e) {} }, 1000);
-        if (ok) resolve(); else reject(err);
-      }
-      var timer = setTimeout(function () { done(false, fsError('timeout')); }, FS_TIMEOUT);
-      var submitted = false;
-      ifr.addEventListener('load', function () {
-        if (!submitted) return;
-        var href = '';
-        try { href = String(ifr.contentWindow.location.href); } catch (e) { href = ''; }
-        if (href.indexOf('gui-thanh-cong.html') !== -1 && href.indexOf(id) !== -1) done(true);
-        else done(false, fsError('fs_unconfirmed'));
-      });
-      d.body.appendChild(ifr);
-      d.body.appendChild(f);
-      setTimeout(function () { submitted = true; f.submit(); }, 0);
-    });
+    var fd = new FormData();
+    rows.forEach(function (r) { fd.append(r[0], r[1]); });
+    fd.append('_next', new URL('gui-thanh-cong.html?ref=fs', location.href).href);
+    files.forEach(function (file, k) { fd.append('attachment' + (k + 1), file, file.name); });
+    var ctl = ('AbortController' in window) ? new AbortController() : null;
+    var timer = setTimeout(function () { if (ctl) ctl.abort(); }, FS_TIMEOUT);
+    return fetch(FS_FORM, { method: 'POST', body: fd, redirect: 'manual', credentials: 'omit', signal: ctl ? ctl.signal : undefined })
+      .catch(function (err) { throw fsError(err && err.name === 'AbortError' ? 'timeout' : 'network'); })
+      .then(function (res) {
+        /* 302 về _next: FormSubmit đã nhận biểu mẫu và tệp. */
+        if (res.type === 'opaqueredirect' || (res.status >= 300 && res.status < 400)) return { success: 'true' };
+        return res.text().catch(function () { return ''; }).then(function (html) {
+          var err = fsClassify(fsPageText(html), res.status);
+          if (!err && res.ok) return { success: 'true' };
+          throw err || fsError('fs_rejected', 'HTTP ' + res.status);
+        });
+      })
+      .then(function (d) { clearTimeout(timer); return d; }, function (e) { clearTimeout(timer); throw e; });
   }
 
   function fsExplain(err) {
@@ -899,8 +891,7 @@
       network: ['could not reach the server', 'không kết nối được máy chủ'],
       bad_response: ['the server answered in an unexpected format', 'máy chủ trả lời không đúng định dạng'],
       fs_rejected: ['the email service did not accept the request', 'dịch vụ email chưa nhận yêu cầu'],
-      fs_unconfirmed: ['the email service did not confirm receipt', 'dịch vụ email chưa xác nhận đã nhận'],
-      file_attach_unsupported: ['this browser cannot attach files to the form', 'trình duyệt này không đính kèm được tệp vào biểu mẫu']
+      fs_activation: ['the email service is waiting for ANDUOR to activate the form', 'dịch vụ email đang chờ ANDUOR kích hoạt biểu mẫu']
     };
     return M[code] || M.network;
   }
@@ -935,6 +926,7 @@
           billFiles = [];
           renderBills();
         }, function (err) {
+          try { console.warn('[ANDUOR form] FormSubmit:', err && err.message, err && err.detail ? err.detail : ''); } catch (ce) {}
           var m = fsExplain(err);
           setStatus('err',
             'The request could not be sent (' + m[0] + '). Please try again in a moment, or contact ANDUOR.Energy@gmail.com / +84 976 350 466.',
